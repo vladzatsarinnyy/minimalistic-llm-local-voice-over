@@ -231,5 +231,16 @@ __pycache__/
 *.local.yaml
 
 # My rules
+# Результаты озвучки
+/output/*
+!/output/previews/
+/output/previews/*
+!/output/previews/demo.wav
+
+# Подготовленные материалы
 /prepared/*
+!/prepared/material.md
+!/prepared/plain.txt
+
+
 *.pdf
