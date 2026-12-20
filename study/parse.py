@@ -36,12 +36,20 @@ def spoken_component(component):
     return " ".join(prefix)
 
 
-def header(m, q, label="Модуль"):
-    if isinstance(q, str):
-        spoken = " точка ".join(spoken_component(part) for part in q.split("."))
-    else:
-        spoken = num2words(q, lang="ru", to="ordinal")
-    return f"{label} {num2words(m, lang='ru')}. Вопрос {spoken}."
+def header(item, options, module_label):
+    parts = []
+    if options.module:
+        parts.append(f"{module_label} {num2words(item.module, lang='ru')}.")
+    if item.block and options.block:
+        parts.append(f"Блок {num2words(item.block, lang='ru')}.")
+    if options.question:
+        q = item.number
+        if isinstance(q, str):
+            spoken = " точка ".join(spoken_component(part) for part in q.split("."))
+        else:
+            spoken = num2words(q, lang="ru", to="ordinal")
+        parts.append(f"Вопрос {spoken}.")
+    return " ".join(parts)
 
 
 def legacy(text, old):
@@ -115,17 +123,18 @@ def parse(text, cfg):
     if not items:
         raise ValueError("Вопросов нет. Нужен заголовок «### Вопрос 1. Формулировка».")
     label = old.map_module_label_to_spoken_label if old.enabled else "Модуль"
-    if old.enabled:
-        warnings.append(f"Старый формат. «{old.module_label} {items[0].module}» → {header(items[0].module, items[0].number, label)}")
     seen = set()
     for item in items:
         key = item.module, item.block, item.number
         if key in seen or item.module < 1 or not str(item.number).strip("0."):
             raise ValueError(f"{item.label} — повтор или нулевой номер.")
         seen.add(key)
-        item.header = header(item.module, item.number, label)
+        item.header = header(item, cfg.spoken_header, label)
         lines = [s for s in item.body.splitlines() if s.strip() and not s.strip().startswith("<!--")]
         if lines and (all(re.match(r"^\s*(?:\d+[.)]|[-*•])\s+", s) for s in lines)
                       or (len(lines) >= 2 and all(len(s) < 85 and not s.endswith((".", "!", "?")) for s in lines))):
             warnings.append(f"{item.label} — возможен список тем. Он прозвучит буквально.")
+    if old.enabled:
+        example = items[0].header or "сразу формулировка вопроса"
+        warnings.insert(0, f"Старый формат. Начало первого вопроса — {example}")
     return items, warnings
