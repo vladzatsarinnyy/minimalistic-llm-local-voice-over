@@ -4,11 +4,14 @@ from dataclasses import dataclass
 from num2words import num2words
 
 
+QUESTION_NUMBER = r"([0-9]+(?:\.[0-9]+)*)\.(?![0-9.])"
+
+
 @dataclass
 class Item:
     module: int
     block: int
-    number: int
+    number: int | str
     title: str
     body: str
     header: str = ""
@@ -21,13 +24,29 @@ class Item:
         return f"М{self.module}{block}  /  В{self.number}    {self.title}"
 
 
+def question_number(raw):
+    return raw if "." in raw else int(raw)
+
+
+def spoken_component(component):
+    digits = component.lstrip("0")
+    prefix = ["ноль"] * (len(component) - len(digits))
+    if digits:
+        prefix.append(num2words(int(digits), lang="ru"))
+    return " ".join(prefix)
+
+
 def header(m, q, label="Модуль"):
-    return f"{label} {num2words(m, lang='ru')}. Вопрос {num2words(q, lang='ru', to='ordinal')}."
+    if isinstance(q, str):
+        spoken = " точка ".join(spoken_component(part) for part in q.split("."))
+    else:
+        spoken = num2words(q, lang="ru", to="ordinal")
+    return f"{label} {num2words(m, lang='ru')}. Вопрос {spoken}."
 
 
 def legacy(text, old):
     pattern = (r"(?im)^\s*" + re.escape(old.module_label) + r"\s+(\d+)\.\s*" +
-               re.escape(old.question_label) + r"\s+(\d+)\.[ \t]*([^\n]*)$")
+               re.escape(old.question_label) + r"\s+" + QUESTION_NUMBER + r"[ \t]*([^\n]*)$")
     text = re.sub(r"(?im)^\s*абзац\.\s*$", "\n\n", text)
     text = re.sub(r"(?i)(?<!\w)абзац\.(?=\s|$)", "\n\n", text)
     records = []
@@ -40,7 +59,7 @@ def legacy(text, old):
         for i, match in enumerate(matches):
             end = matches[i+1].start() if i+1 < len(matches) else len(part)
             m, q, title = match.groups()
-            records.append(Item(int(m), 0, int(q), title.strip(), part[match.end():end].strip()))
+            records.append(Item(int(m), 0, question_number(q), title.strip(), part[match.end():end].strip()))
     return records
 
 
@@ -54,7 +73,7 @@ def structured(text):
         s = line.strip()
         module = re.fullmatch(r"#\s+Модуль\s+(\d+)", s, re.I)
         block = re.fullmatch(r"##\s+Блок\s+(\d+)", s, re.I)
-        question = re.fullmatch(r"###\s+Вопрос\s+(\d+)\.[ \t]*(.*)", s, re.I)
+        question = re.fullmatch(r"###\s+Вопрос\s+" + QUESTION_NUMBER + r"[ \t]*(.*)", s, re.I)
         if module:
             current, m, b = None, int(module[1]), 0
             if m in modules or not m:
@@ -68,7 +87,7 @@ def structured(text):
         elif question:
             if not m:
                 errors.append(f"Строка {n} — перед вопросом нужен # Модуль N.")
-            current = Item(m, b, int(question[1]), question[2], "")
+            current = Item(m, b, question_number(question[1]), question[2], "")
             items.append(current)
         elif re.match(r"^#{1,3}(?!#)", s) or re.match(r"^#+\s*(модуль|блок|вопрос)\b", s, re.I):
             errors.append(f"Строка {n} — неверный заголовок «{s[:75]}».")
@@ -101,7 +120,7 @@ def parse(text, cfg):
     seen = set()
     for item in items:
         key = item.module, item.block, item.number
-        if key in seen or min(item.module, item.number) < 1:
+        if key in seen or item.module < 1 or not str(item.number).strip("0."):
             raise ValueError(f"{item.label} — повтор или нулевой номер.")
         seen.add(key)
         item.header = header(item.module, item.number, label)

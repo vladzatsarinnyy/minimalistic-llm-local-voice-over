@@ -90,7 +90,8 @@ def names(track):
     parent = Path(f"module_{item.module:02}")
     if item.block:
         parent /= f"block_{item.block:02}"
-    return parent / f"question_{item.number:03}", parent / parent.name
+    number = item.number.replace(".", "_") if isinstance(item.number, str) else f"{item.number:03}"
+    return parent / f"question_{number}", parent / parent.name
 
 
 def modes(cfg):

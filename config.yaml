@@ -1,15 +1,12 @@
 scenario: exam_material
 input:
-  prepared_file: prepared/material.md
-  extraction:
-    formats: [pdf, docx, txt, md]
-    pdf_ocr: false
+  prepared_file: "prepared/material.md"
 tts:
   backend: qwen3
-  model_variant: 1.7B-CustomVoice
+  model_variant: "1.7B-CustomVoice"
   speaker_id: ryan
   language: auto
-  style: Read clearly in a neutral lecture style.
+  style: "Read clearly in a neutral lecture style."
   speed: 1.0
   device: cuda
 pauses:
@@ -28,17 +25,117 @@ output:
   overwrite: ask
   cache: true
 pronunciation_replacements:
-  - source: SQL
-    spoken: эс кью эл
+  - source: "SQL:2023"
+    spoken: "эс кью эл, версия две тысячи двадцать третьего года"
     language: ru
     case_sensitive: false
-  - source: FFT
-    spoken: F F T
-    language: en
+  - source: "SQL"
+    spoken: "эс кью эл"
+    language: ru
+    case_sensitive: false
+  - source: "ISO/IEC 9075:2023"
+    spoken: "исо мэк девять тысяч семьдесят пять, две тысячи двадцать третий год"
+    language: ru
+    case_sensitive: false
+  - source: "ER-"
+    spoken: "е эр-"
+    language: ru
+    case_sensitive: false
+  - source: "СУБД"
+    spoken: "эс у бэ дэ"
+    language: ru
+    case_sensitive: false
+  - source: "БД"
+    spoken: "бэ дэ"
+    language: ru
+    case_sensitive: false
+  - source: "БКНФ"
+    spoken: "нормальной формы Бойса-Кодда"
+    language: ru
+    case_sensitive: false
+  - source: "2НФ"
+    spoken: "второй нормальной формы"
+    language: ru
+    case_sensitive: false
+  - source: "5НФ"
+    spoken: "пятой нормальной форме"
+    language: ru
+    case_sensitive: false
+  - source: "«ID»"
+    spoken: "ай ди"
+    language: ru
+    case_sensitive: false
+  - source: "XML"
+    spoken: "икс эм эл"
+    language: ru
+    case_sensitive: false
+  - source: "JSON"
+    spoken: "джейсон"
+    language: ru
+    case_sensitive: false
+  - source: "DDL"
+    spoken: "ди ди эл"
+    language: ru
+    case_sensitive: false
+  - source: "DML"
+    spoken: "ди эм эл"
+    language: ru
+    case_sensitive: false
+  - source: "DCL"
+    spoken: "ди си эл"
+    language: ru
+    case_sensitive: false
+  - source: "TCL"
+    spoken: "ти си эл"
+    language: ru
+    case_sensitive: false
+  - source: "NULL"
+    spoken: "нал"
+    language: ru
+    case_sensitive: false
+  - source: "1:1"
+    spoken: "один к одному"
+    language: ru
+    case_sensitive: false
+  - source: "1:N"
+    spoken: "один ко многим"
+    language: ru
+    case_sensitive: true
+  - source: "N:M"
+    spoken: "многие ко многим"
+    language: ru
+    case_sensitive: true
+  - source: "M:N"
+    spoken: "многие ко многим"
+    language: ru
+    case_sensitive: true
+  - source: "O-O"
+    spoken: "оу оу"
+    language: ru
+    case_sensitive: true
+  - source: "M-O"
+    spoken: "эм оу"
+    language: ru
+    case_sensitive: true
+  - source: "O-M"
+    spoken: "оу эм"
+    language: ru
+    case_sensitive: true
+  - source: "M-M"
+    spoken: "эм эм"
+    language: ru
+    case_sensitive: true
+  - source: "FT2"
+    spoken: "эф ти два"
+    language: ru
+    case_sensitive: false
+  - source: "Y3"
+    spoken: "уай три"
+    language: ru
+    case_sensitive: false
+  - source: "Y2"
+    spoken: "уай два"
+    language: ru
     case_sensitive: false
 legacy_format:
   enabled: false
-  module_label: Блок
-  question_label: Вопрос
-  map_module_label_to_spoken_label: Блок
-  separator: <!-- next audio -->

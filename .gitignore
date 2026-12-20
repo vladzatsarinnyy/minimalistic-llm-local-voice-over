@@ -229,3 +229,7 @@ __marimo__/
 __pycache__/
 *.safetensors
 *.local.yaml
+
+# My rules
+/prepared/*
+*.pdf

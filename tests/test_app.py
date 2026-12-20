@@ -60,6 +60,39 @@ class Project(unittest.TestCase):
         self.assertEqual([s.pause for s in a.segments], [0, 400, 500, 250])
         self.assertIn("SQL", a.item.title)
 
+    def test_dotted_question_numbers(self):
+        tracks = self.prep(
+            "# Модуль 1\n## Блок 1\n"
+            "### Вопрос 1.1. Первая тема\nОтвет.\n"
+            "### Вопрос 1.2.1. Вторая тема\nОтвет.\n"
+            "### Вопрос 1.01. Третья тема\nОтвет."
+        )
+        self.assertEqual([t.item.number for t in tracks], ["1.1", "1.2.1", "1.01"])
+        self.assertEqual(tracks[1].item.header, "Модуль один. Вопрос один точка два точка один.")
+        self.assertEqual(tracks[2].item.header, "Модуль один. Вопрос один точка ноль один.")
+        self.assertEqual(tracks[1].item.title, "Вторая тема")
+        self.render(tracks)
+        block = self.dest / "module_01/block_01"
+        self.assertEqual(
+            {path.name for path in block.glob("*.wav")},
+            {"question_1_1.wav", "question_1_2_1.wav", "question_1_01.wav", "block_01.wav"},
+        )
+        with self.assertRaises(FileExistsError):
+            self.render(tracks)
+
+    def test_bad_dotted_numbers(self):
+        for heading in ("1.2", "1..2. Тема", "0.0. Тема"):
+            with self.subTest(heading=heading), self.assertRaises(ValueError):
+                self.prep(f"# Модуль 1\n### Вопрос {heading}\nОтвет.")
+        with self.assertRaisesRegex(ValueError, "повтор"):
+            self.prep("# Модуль 1\n### Вопрос 1.2. Тема\nОтвет.\n### Вопрос 1.2. Другая тема\nОтвет.")
+
+    def test_dotted_number_in_legacy(self):
+        self.cfg.legacy_format.enabled = True
+        track, = self.prep("Блок 1. Вопрос 2.3. Тема\nОтвет.")
+        self.assertEqual(track.item.number, "2.3")
+        self.assertEqual(track.item.header, "Блок один. Вопрос два точка три.")
+
     def test_bad_material(self):
         for bad in ["### Вопрос 1. Тема\nТекст", "# Модуль 1\n### Вопрос 1.\nОтвет",
                     self.content + "\n### Вопрос 8. Пусто\n<!-- photo -->",
