@@ -1,0 +1,112 @@
+import re
+from dataclasses import dataclass
+
+from num2words import num2words
+
+
+@dataclass
+class Item:
+    module: int
+    block: int
+    number: int
+    title: str
+    body: str
+    header: str = ""
+
+    @property
+    def label(self):
+        if not self.module:
+            return f"Часть {self.number}"
+        block = f"  /  Блок {self.block}" if self.block else ""
+        return f"М{self.module}{block}  /  В{self.number}    {self.title}"
+
+
+def header(m, q, label="Модуль"):
+    return f"{label} {num2words(m, lang='ru')}. Вопрос {num2words(q, lang='ru', to='ordinal')}."
+
+
+def legacy(text, old):
+    pattern = (r"(?im)^\s*" + re.escape(old.module_label) + r"\s+(\d+)\.\s*" +
+               re.escape(old.question_label) + r"\s+(\d+)\.[ \t]*([^\n]*)$")
+    text = re.sub(r"(?im)^\s*абзац\.\s*$", "\n\n", text)
+    text = re.sub(r"(?i)(?<!\w)абзац\.(?=\s|$)", "\n\n", text)
+    records = []
+    for part in text.split(old.separator):
+        if not part.strip():
+            continue
+        matches = list(re.finditer(pattern, part))
+        if not matches or part[:matches[0].start()].strip():
+            raise ValueError("Старый формат — ожидается «Блок 1. Вопрос 1. Формулировка» в начале каждого фрагмента.")
+        for i, match in enumerate(matches):
+            end = matches[i+1].start() if i+1 < len(matches) else len(part)
+            m, q, title = match.groups()
+            records.append(Item(int(m), 0, int(q), title.strip(), part[match.end():end].strip()))
+    return records
+
+
+def structured(text):
+    m = b = 0
+    current = None
+    modules, blocks = set(), set()
+    items = []
+    errors = []
+    for n, line in enumerate(text.splitlines(), 1):
+        s = line.strip()
+        module = re.fullmatch(r"#\s+Модуль\s+(\d+)", s, re.I)
+        block = re.fullmatch(r"##\s+Блок\s+(\d+)", s, re.I)
+        question = re.fullmatch(r"###\s+Вопрос\s+(\d+)\.[ \t]*(.*)", s, re.I)
+        if module:
+            current, m, b = None, int(module[1]), 0
+            if m in modules or not m:
+                errors.append(f"Строка {n} — повтор или нулевой номер модуля.")
+            modules.add(m)
+        elif block:
+            current, b = None, int(block[1])
+            if not m or not b or (m, b) in blocks:
+                errors.append(f"Строка {n} — блок без модуля, повтор или нулевой номер.")
+            blocks.add((m, b))
+        elif question:
+            if not m:
+                errors.append(f"Строка {n} — перед вопросом нужен # Модуль N.")
+            current = Item(m, b, int(question[1]), question[2], "")
+            items.append(current)
+        elif re.match(r"^#{1,3}(?!#)", s) or re.match(r"^#+\s*(модуль|блок|вопрос)\b", s, re.I):
+            errors.append(f"Строка {n} — неверный заголовок «{s[:75]}».")
+            current = None
+        elif current is not None:
+            current.body += line + "\n"
+        elif s and not re.fullmatch(r"<!--.*?-->", s):
+            errors.append(f"Строка {n} — текст вне вопроса.")
+    if errors:
+        raise ValueError("\n".join(errors[:20]))
+    return items
+
+
+def parse(text, cfg):
+    warnings = []
+    if cfg.scenario == "plain_text":
+        parts = re.split(r"<!--\s*next audio\s*-->", text, flags=re.I)
+        items = [Item(0, 0, i, "", part) for i, part in enumerate(
+            (p for p in parts if p.strip()), 1)]
+        if not items:
+            raise ValueError("Текст пуст.")
+        return items, warnings
+    old = cfg.legacy_format
+    items = legacy(text, old) if old.enabled else structured(text)
+    if not items:
+        raise ValueError("Вопросов нет. Нужен заголовок «### Вопрос 1. Формулировка».")
+    label = old.map_module_label_to_spoken_label if old.enabled else "Модуль"
+    if old.enabled:
+        warnings.append(f"Старый формат. «{old.module_label} {items[0].module}» → {header(items[0].module, items[0].number, label)}")
+    seen = set()
+    for item in items:
+        key = item.module, item.block, item.number
+        if key in seen or min(item.module, item.number) < 1:
+            raise ValueError(f"{item.label} — повтор или нулевой номер.")
+        seen.add(key)
+        item.header = header(item.module, item.number, label)
+        lines = [s for s in item.body.splitlines() if s.strip() and not s.strip().startswith("<!--")]
+        if lines and (all(re.match(r"^\s*(?:\d+[.)]|[-*•])\s+", s) for s in lines)
+                      or (len(lines) >= 2 and all(len(s) < 85 and not s.endswith((".", "!", "?")) for s in lines))):
+            warnings.append(f"{item.label} — возможен список тем. Он прозвучит буквально.")
+    return items, warnings

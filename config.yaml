@@ -1,0 +1,44 @@
+scenario: exam_material
+input:
+  prepared_file: prepared/material.md
+  extraction:
+    formats: [pdf, docx, txt, md]
+    pdf_ocr: false
+tts:
+  backend: qwen3
+  model_variant: 1.7B-CustomVoice
+  speaker_id: ryan
+  language: auto
+  style: Read clearly in a neutral lecture style.
+  speed: 1.0
+  device: cuda
+pauses:
+  after_module_question_header_ms: 400
+  after_question_text_ms: 500
+  between_paragraphs_ms: 250
+  between_questions_ms: 900
+  explicit_ms: 650
+output:
+  directory: output
+  format: wav
+  question_files: true
+  block_files: true
+  plain_parts: false
+  plain_join: true
+  overwrite: ask
+  cache: true
+pronunciation_replacements:
+  - source: SQL
+    spoken: эс кью эл
+    language: ru
+    case_sensitive: false
+  - source: FFT
+    spoken: F F T
+    language: en
+    case_sensitive: false
+legacy_format:
+  enabled: false
+  module_label: Блок
+  question_label: Вопрос
+  map_module_label_to_spoken_label: Блок
+  separator: <!-- next audio -->

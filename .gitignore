@@ -221,3 +221,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+/models/
+/.venv/
+/output/
+/private/
+.study_cache/
+__pycache__/
+*.safetensors
+*.local.yaml
