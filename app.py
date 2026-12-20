@@ -343,7 +343,7 @@ class App:
         t = self.tracks[self.choice.current()]
         self.display(t.preview())
         self.segment.configure(values=[f"{n}   [{s.lang}]   {s.text[:100]}" for n, s in enumerate(t.segments, 1)])
-        self.segment.current(1 if len(t.segments) > 1 and t.item.module else 0)
+        self.segment.current(1 if len(t.segments) > 1 and t.item.header else 0)
 
     def start(self, mode):
         if self.busy:

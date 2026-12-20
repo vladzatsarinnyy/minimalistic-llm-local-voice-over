@@ -109,7 +109,8 @@ def prepare(text, cfg):
                 raise ValueError(f"{item.label} — {name}. Проверьте материал до озвучки.")
 
         if item.module:
-            append(item.header, 0, "ru", "нет номера")
+            if item.header:
+                append(item.header, 0, "ru", "нет номера")
             append(item.title, p.after_module_question_header_ms, cfg.tts.language, "пустая формулировка")
         append(item.body, p.after_question_text_ms if item.module else 0, cfg.tts.language, "нет текста ответа" if item.module else "пустой текст")
         tracks.append(Track(item, segments, changes))

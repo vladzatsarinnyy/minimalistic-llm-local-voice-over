@@ -89,7 +89,14 @@ class Legacy(Schema):
     separator: Text = "<!-- next audio -->"
 
 
+class SpokenHeader(Schema):
+    module: bool = True
+    block: bool = True
+    question: bool = True
+
+
 class Config(Schema):
+    spoken_header: SpokenHeader = Field(default_factory=SpokenHeader)
     scenario: Literal["exam_material", "plain_text"]
     input: Source
     tts: Voice

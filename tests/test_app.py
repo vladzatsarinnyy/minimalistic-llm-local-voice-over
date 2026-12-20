@@ -8,7 +8,7 @@ from docx import Document
 from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
-from study.config import ROOT, load, validate
+from study.config import ROOT, Rule, SpokenHeader, load, validate
 from study.engine import verify
 from study.extract import extract, save_copy
 from study.render import Cancelled, duration, render
@@ -31,6 +31,8 @@ class Project(unittest.TestCase):
         self.base = Path(tmp.name)
         self.dest = self.base / "output"
         self.cfg = load(ROOT / "config.yaml")
+        self.cfg.spoken_header = SpokenHeader()
+        self.cfg.pronunciation_replacements = [Rule(source="SQL", spoken="эс кью эл", language="ru")]
         self.tone = Tone()
         self.events = []
         self.stop = threading.Event()
@@ -54,7 +56,7 @@ class Project(unittest.TestCase):
 
     def test_parser(self):
         a, b = self.prep()
-        self.assertEqual(a.item.header, "Модуль один. Вопрос третий.")
+        self.assertEqual(a.item.header, "Модуль один. Блок два. Вопрос третий.")
         self.assertEqual(b.item.number, 1)
         self.assertEqual(a.segments[1].text, "Что такое эс кью эл?")
         self.assertEqual([s.pause for s in a.segments], [0, 400, 500, 250])
@@ -68,8 +70,8 @@ class Project(unittest.TestCase):
             "### Вопрос 1.01. Третья тема\nОтвет."
         )
         self.assertEqual([t.item.number for t in tracks], ["1.1", "1.2.1", "1.01"])
-        self.assertEqual(tracks[1].item.header, "Модуль один. Вопрос один точка два точка один.")
-        self.assertEqual(tracks[2].item.header, "Модуль один. Вопрос один точка ноль один.")
+        self.assertEqual(tracks[1].item.header, "Модуль один. Блок один. Вопрос один точка два точка один.")
+        self.assertEqual(tracks[2].item.header, "Модуль один. Блок один. Вопрос один точка ноль один.")
         self.assertEqual(tracks[1].item.title, "Вторая тема")
         self.render(tracks)
         block = self.dest / "module_01/block_01"
@@ -93,6 +95,20 @@ class Project(unittest.TestCase):
         self.assertEqual(track.item.number, "2.3")
         self.assertEqual(track.item.header, "Блок один. Вопрос два точка три.")
 
+    def test_spoken_header_options(self):
+        from itertools import product
+        parts = ["Модуль один.", "Блок два.", "Вопрос третий."]
+        for flags in product((False, True), repeat=3):
+            with self.subTest(flags=flags):
+                for key, enabled in zip(("module", "block", "question"), flags):
+                    setattr(self.cfg.spoken_header, key, enabled)
+                track = self.prep()[0]
+                header = " ".join(part for part, enabled in zip(parts, flags) if enabled)
+                self.assertEqual(track.item.header, header)
+                title = track.segments[int(any(flags))]
+                self.assertEqual(title.text, "Что такое эс кью эл?")
+                self.assertEqual(title.pause, 400 if header else 0)
+
     def test_bad_material(self):
         for bad in ["### Вопрос 1. Тема\nТекст", "# Модуль 1\n### Вопрос 1.\nОтвет",
                     self.content + "\n### Вопрос 8. Пусто\n<!-- photo -->",
@@ -102,8 +118,7 @@ class Project(unittest.TestCase):
 
     def test_replacements(self):
         self.cfg.scenario = "plain_text"
-        self.cfg.pronunciation_replacements[1].source = "эс"
-        self.cfg.pronunciation_replacements[1].language = "auto"
+        self.cfg.pronunciation_replacements.append(Rule(source="эс", spoken="повторная замена"))
         a, = self.prep("Язык SQL и sql, MySQL. <!-- pause --> <!-- lang:en --> SQL.")
         self.assertEqual(a.segments[0].text, "Язык эс кью эл и эс кью эл, MySQL.")
         self.assertEqual(a.segments[1].lang, "en")
